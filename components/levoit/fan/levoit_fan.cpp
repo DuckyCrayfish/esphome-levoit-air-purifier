@@ -1,5 +1,4 @@
 #include "esphome/core/log.h"
-#include "esphome/components/speed/fan/speed_fan.h"
 #include "levoit_fan.h"
 #include "esphome/core/helpers.h"
 
