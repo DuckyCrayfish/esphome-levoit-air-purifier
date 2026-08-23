@@ -1,6 +1,7 @@
+#include <set>
+#include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 #include "levoit_fan.h"
-#include <set>
 
 namespace esphome {
 namespace levoit {
@@ -66,7 +67,7 @@ fan::FanTraits LevoitFan::get_traits() {
     default:
       // 200s, 300s has 3 speeds
       auto traits = fan::FanTraits(false, true, false, 3);
-      traits.set_supported_preset_modes({"sleep"});
+      traits.set_supported_preset_modes(std::set{"sleep"});
       return traits;
   }
 }
