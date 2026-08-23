@@ -1,5 +1,6 @@
 #include "esphome/core/log.h"
 #include "levoit_fan.h"
+#include <set>
 
 namespace esphome {
 namespace levoit {
@@ -35,6 +36,23 @@ void LevoitFan::setup() {
       this->publish_state();
     }
   );
+
+  this->parent_->register_state_listener(
+    static_cast<uint32_t>(LevoitState::FAN_MANUAL) |
+    static_cast<uint32_t>(LevoitState::FAN_AUTO) |
+    static_cast<uint32_t>(LevoitState::FAN_SLEEP),
+    [this](uint32_t currentBits) {
+      if (currentBits & static_cast<uint32_t>(LevoitState::FAN_MANUAL)) {
+        this->preset_mode.clear();
+      } else if (currentBits & static_cast<uint32_t>(LevoitState::FAN_AUTO)) {
+      } else if (currentBits & static_cast<uint32_t>(LevoitState::FAN_SLEEP)) {
+        this->speed = 0;
+        this->state = true;
+        this->preset_mode = "sleep";
+      }
+      this->publish_state();
+    }
+  );
 }
 
 
@@ -47,7 +65,9 @@ fan::FanTraits LevoitFan::get_traits() {
       return fan::FanTraits(false, true, false, 4);
     default:
       // 200s, 300s has 3 speeds
-      return fan::FanTraits(false, true, false, 3);
+      auto traits = fan::FanTraits(false, true, false, 3);
+      traits.set_supported_preset_modes({"sleep"});
+      return traits;
   }
 }
 
@@ -55,9 +75,20 @@ void LevoitFan::control(const fan::FanCall &call) {
   uint32_t onMask = 0;
   uint32_t offMask = 0;
 
+  auto preset = call.get_preset_mode();
+
+  if (preset == "sleep") {
+      onMask |= static_cast<uint32_t>(LevoitState::POWER);
+      onMask |= static_cast<uint32_t>(LevoitState::FAN_SLEEP);
+      // onMask |= static_cast<uint32_t>(LevoitState::POWER) | static_cast<uint32_t>(LevoitState::FAN_SLEEP);
+      offMask |= static_cast<uint32_t>(LevoitState::FAN_MANUAL) | static_cast<uint32_t>(LevoitState::FAN_AUTO);
+      this->parent_->set_request_state(onMask, offMask);
+      return;
+  }
+
   if (call.get_state().has_value()) {
     bool newPowerState = *call.get_state();
-    
+
     if (newPowerState) {
       onMask |= static_cast<uint32_t>(LevoitState::POWER) | static_cast<uint32_t>(LevoitState::FAN_MANUAL);
     } else {
@@ -99,11 +130,11 @@ void LevoitFan::control(const fan::FanCall &call) {
 
   if (onMask || offMask) {
     // when going from off to fan speed, don't send on
-    if (onMask & static_cast<uint32_t>(LevoitState::POWER) && onMask & this->parent_->fanChangeMask)
-      onMask &= ~static_cast<uint32_t>(LevoitState::POWER);
+    // if (onMask & static_cast<uint32_t>(LevoitState::POWER) && onMask & this->parent_->fanChangeMask)
+    //   onMask &= ~static_cast<uint32_t>(LevoitState::POWER);
     this->parent_->set_request_state(onMask, offMask);
   }
-    
+
 }
 
 }  // namespace levoit
